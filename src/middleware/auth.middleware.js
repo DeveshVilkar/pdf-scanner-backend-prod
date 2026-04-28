@@ -2,7 +2,7 @@ const jwt = require('jsonwebtoken');
 const jwksClient = require('jwks-rsa');
 
 const client = jwksClient({
-  jwksUri: 'https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_ew9eCAIdM/.well-known/jwks.json'
+  jwksUri: process.env.COGNITO_JWKS_URI
 });
 
 function getKey(header, callback) {
@@ -23,7 +23,7 @@ function verifyToken(req, res, next) {
   const token = authHeader.split(' ')[1];
 
   jwt.verify(token, getKey, {
-    issuer: 'https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_ew9eCAIdM',
+    issuer: process.env.COGNITO_JWKS_URI.split('/.well-known')[0],
     algorithms: ['RS256']
   }, (err, decoded) => {
 

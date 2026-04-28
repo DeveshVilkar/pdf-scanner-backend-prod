@@ -24,10 +24,10 @@ const getPool = () => {
 const testConnection = async () => {
   try {
     const conn = await getPool().getConnection();
-    logger.info(`✅ MySQL connected → ${process.env.DB_HOST}/${process.env.DB_NAME}`);
+    logger.info(`MySQL connected → ${process.env.DB_HOST}/${process.env.DB_NAME}`);
     conn.release();
   } catch (err) {
-    logger.error('❌ MySQL connection failed:', err.message);
+    logger.error('MySQL connection failed:', err.message);
     process.exit(1);
   }
 };

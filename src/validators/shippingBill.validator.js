@@ -2,9 +2,6 @@ const Joi = require('joi');
 
 const VALID_STATUSES = ['pending', 'verified', 'review', 'rejected'];
 
-/**
- * Validate query params for listing / export
- */
 const listQuerySchema = Joi.object({
   from:     Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).optional(),
   to:       Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -14,9 +11,6 @@ const listQuerySchema = Joi.object({
   pageSize: Joi.number().integer().min(1).max(200).default(20),
 });
 
-/**
- * Validate body for PATCH /shipping-bills/:id
- */
 const updateSchema = Joi.object({
   INV_NO:               Joi.string().allow(null, '').optional(),
   INV_DATE:             Joi.string().allow(null, '').optional(),
@@ -42,18 +36,15 @@ const updateSchema = Joi.object({
   EXCHANGE_RATE:        Joi.string().allow(null, '').optional(),
   status:               Joi.string().valid(...VALID_STATUSES).optional(),
   notes:                Joi.string().allow(null, '').optional(),
-}).min(1); // at least one field required
+}).min(1);
 
-/**
- * Middleware factory — validates req.query or req.body with a Joi schema
- */
 const validate = (schema, target = 'body') => (req, res, next) => {
   const { error, value } = schema.validate(req[target], { abortEarly: false });
   if (error) {
     error.isJoi = true;
     return next(error);
   }
-  req[target] = value; // replace with coerced values
+  req[target] = value;
   next();
 };
 

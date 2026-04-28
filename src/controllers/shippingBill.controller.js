@@ -2,12 +2,9 @@ const fs                      = require('fs');
 const { v4: uuidv4 }          = require('uuid');
 const { extractShippingBill } = require('../services/ai.service');
 const sbService               = require('../services/shippingBill.service');
+const { getPool } = require('../config/database');
 const { sendSuccess, sendError } = require('../utils/response');
-const logger                  = require('../utils/logger');
 
-// ── Helpers ─────────────────────────────────────────────
-
-// ✅ FORCE 2 DECIMAL
 const toDecimal = (val) => {
   if (val === null || val === undefined || val === '') return null;
   const n = parseFloat(val);
@@ -25,7 +22,7 @@ const toStr = (val) => {
   return String(val).trim();
 };
 
-// ── Date normalize ──────────────────────────────────────
+// Date normalize
 function toISODate(date) {
   if (!date) return null;
   const d = new Date(date);
@@ -40,7 +37,7 @@ function normalizeDates(obj) {
   return obj;
 }
 
-// ── Build payload ───────────────────────────────────────
+// Build payload 
 function buildBillPayload(b, uploadId, fileName) {
   const items = Array.isArray(b.ITEMS) ? b.ITEMS : [];
 
@@ -75,7 +72,7 @@ function buildBillPayload(b, uploadId, fileName) {
     Total_FOB_VALUE_USD: toDecimal(b.Total_FOB_VALUE_USD) ?? sumItems('FOB_VALUE_USD'),
 
     Total_FREIGHT_USD: toDecimal(b.Total_FREIGHT_USD),
-    Total_FREIGHT_RS: toDecimal(b.Total_FREIGHT_RS),
+    Total_FOB_RS: toDecimal(b.Total_FOB_RS),
 
     Total_DRAWBACK_AMT:
       toDecimal(b.Total_DRAWBACK_AMT) ?? sumItems('DRAWBACK_AMT'),
@@ -87,11 +84,10 @@ function buildBillPayload(b, uploadId, fileName) {
 
 function buildItemsPayload(items) {
   return items.map(i => ({
-    itemId: uuidv4(),
+    item_id: uuidv4(),
     ITEM_SNO: toInt(i.ITEM_SNO),
     HSN_CODE: toStr(i.HSN_CODE),
     DESCRIPTION: toStr(i.DESCRIPTION),
-    QUANTITY_KGS: toDecimal(i.QUANTITY_KGS),
     FOB_VALUE_USD: toDecimal(i.FOB_VALUE_USD),
     FOB_VALUE_RS: toDecimal(i.FOB_VALUE_RS),
     DRAWBACK_AMT: toDecimal(i.DRAWBACK_AMT),
@@ -99,7 +95,7 @@ function buildItemsPayload(items) {
   }));
 }
 
-// ── SCAN ───────────────────────────────────────────────
+// SCAN 
 const scan = async (req, res, next) => {
   const file = req.file;
   if (!file) return sendError(res, 'No PDF file uploaded', 400);
@@ -119,7 +115,7 @@ const scan = async (req, res, next) => {
   }
 };
 
-// ── SAVE ───────────────────────────────────────────────
+// SAVE
 const save = async (req, res, next) => {
   try {
     const b = req.body;
@@ -141,29 +137,21 @@ const save = async (req, res, next) => {
   }
 };
 
-const calculateTotals = (items) => {
-  const sum = (field) =>
-    items.reduce((acc, i) => acc + (parseFloat(i[field]) || 0), 0);
-
-  return {
-    Total_FOB_VALUE_USD: sum('FOB_VALUE_USD'),
-    Total_DRAWBACK_AMT: sum('DRAWBACK_AMT'),
-    Total_RODTEP_AMT:   sum('RODTEP_AMT'),
-  };
-};
-
 const findByUploadId = async (upload_id) => {
-  const [rows] = await getPool().execute(
+   const pool = getPool();
+  const conn = await pool.getConnection();
+  await conn.beginTransaction();
+  const [rows] = await conn.execute(
     `SELECT * FROM shipping_bills WHERE upload_id = ?`,
     [upload_id]
   );
   return rows[0] || null;
 };
 
-// ── UPDATE ─────────────────────────────────────────────
+// UPDATE 
 const update = async (req, res, next) => {
   try {
-    const upload_id = req.body.upload_id;
+    const { upload_id, bill, item } = req.body;
 
     if (!upload_id) {
       return sendError(res, 'upload_id is required', 400);
@@ -172,38 +160,26 @@ const update = async (req, res, next) => {
     const existing = await findByUploadId(upload_id);
     if (!existing) return sendError(res, 'Not found', 404);
 
-    let itemsPayload = null;
-    let totals = {};
-
-    if (req.body.ITEMS) {
-      itemsPayload = buildItemsPayload(req.body.ITEMS);
-      totals = calculateTotals(itemsPayload);
-    }
-
-    const billPayload = buildBillPayload(
-      { ...req.body, ...totals },
-      existing.upload_id,
-      existing.file_name
-    );
-
-    const updated = await sbService.updateWithItems(
-      existing.id,   // 👈 use DB numeric id internally
-      billPayload,
-      itemsPayload
+    const updated = await sbService.updateSingleItemWithBill(
+      upload_id,
+      bill,
+      item,
+      existing
     );
 
     return sendSuccess(res, updated, 'Updated');
+
   } catch (err) {
     next(err);
   }
 };
 
-// ── DELETE ─────────────────────────────────────────────
+// DELETE 
 const remove = async (req, res, next) => {
   try {
-    const id = parseInt(req.params.id);
+    const { upload_id,item_id } = req.body;
 
-    const ok = await sbService.remove(id);
+    const ok = await sbService.remove(upload_id,item_id);
     if (!ok) return sendError(res, 'Not found', 404);
 
     return sendSuccess(res, null, 'Deleted');
@@ -212,7 +188,7 @@ const remove = async (req, res, next) => {
   }
 };
 
-// ── LIST ───────────────────────────────────────────────
+// LIST
 const list = async (req, res, next) => {
   try {
     const data = await sbService.findAll(req.query);
@@ -222,7 +198,7 @@ const list = async (req, res, next) => {
   }
 };
 
-// ── EXPORT (🔥 ADDED PROPERLY) ─────────────────────────
+// EXPORT 
 const exportAll = async (req, res, next) => {
   try {
     const rows = await sbService.findAllForExport(req.query);
@@ -232,7 +208,7 @@ const exportAll = async (req, res, next) => {
   }
 };
 
-// ── GET ONE ────────────────────────────────────────────
+// GET ONE
 const getOne = async (req, res, next) => {
   try {
     const record = await sbService.findById(parseInt(req.params.id));
@@ -243,15 +219,14 @@ const getOne = async (req, res, next) => {
   }
 };
 
-// ── STATS ──────────────────────────────────────────────
-const stats = async (req, res, next) => {
+const getSummaryReport = async (req, res, next) => {
   try {
-    const data = await sbService.getStats(req.query);
-    return sendSuccess(res, data, 'Stats');
+    const { rows, total }  = await sbService.findSummary();
+    return res.json({ success: true, data:rows, total });
   } catch (err) {
     next(err);
   }
-};
+}
 
 module.exports = {
   scan,
@@ -260,7 +235,7 @@ module.exports = {
   findByUploadId,
   remove,
   list,
-  exportAll, 
-  getOne,
-  stats,
+  exportAll,
+  getSummaryReport,
+  getOne
 };

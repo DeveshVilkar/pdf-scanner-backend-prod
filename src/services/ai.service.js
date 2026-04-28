@@ -34,8 +34,7 @@ EXCHANGE_RATE      → PART II valuation row "9.EXCHANGE RATE" e.g. "1 USD INR 9
 Total_INV_AMT_USD  → PART II header "1.INVOICE VALUE" in USD e.g. 176053.01
 Total_FOB_VALUE_USD→ PART II valuation row "2.FOB VALUE" in USD e.g. 173910.01
 Total_FREIGHT_USD  → PART II valuation row "3.FREIGHT" in USD e.g. 2143
-Total_FREIGHT_RS   → PART I summary "C.VALU SUMMA" section "2.FREIGHT" in INR e.g. 194584
-                     OR calculate: Total_FREIGHT_USD × EXCHANGE_RATE if INR freight not found
+Total_FOB_RS   → PART I summary "C.VALU SUMMA" section "1.FOB VALUE" in INR e.g. 15791028.91
 Total_DRAWBACK_AMT → PART I summary "D.EX.PR." section "1.DBK CLAIM" in INR e.g. 298098
 Total_RODTEP_AMT   → PART I summary "D.EX.PR." section "5.RODTEP AMT" in INR e.g. 381311
 
@@ -136,7 +135,7 @@ Return ONLY valid JSON. No markdown. No explanation.
   "Total_INV_AMT_USD": "string",
   "Total_FOB_VALUE_USD": "string",
   "Total_FREIGHT_USD": "string",
-  "Total_FREIGHT_RS": "string",
+  "Total_FOB_RS": "string",
   "Total_DRAWBACK_AMT": "string",
   "Total_RODTEP_AMT": "string",
   "ITEMS": [
