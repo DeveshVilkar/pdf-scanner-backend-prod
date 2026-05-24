@@ -1,0 +1,74 @@
+# ─────────────────────────────────────────────
+  # JOB 2: Deploy Backend to EC2
+  # ─────────────────────────────────────────────
+  deploy-backend:
+    name: Deploy Backend
+    runs-on: ubuntu-latest
+    # Only runs after frontend deploys successfully
+    needs: deploy-frontend
+ 
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+ 
+      # SSH into EC2 and deploy
+      - name: Deploy to EC2 via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.13.201.66.51 }}
+          username: ${{ secrets.ubuntu }}
+          key: ${{ secrets.-----BEGIN RSA PRIVATE KEY-----
+             MIIEowIBAAKCAQEArUWzQBHQPPoyKUCpJ03XCOrlrmbnDBHMixZsUZw0rKwZA5VJ
+             dw3nSzUma+77Vl2Y6SYN1ybYnN2bNp5efq7Z0Vp1SuDgIpkT17ZScIArGQ7Vg0G/
+             xlofdybTQz9n9oYnXa8DLhI4Wt+9wI/THRDmOwRRZIMh6cfCl2E/5JD/EmRFHpgW
+             mOLa4v0qPLV5pBDsKwLJyA/wQ8hFizs5uNfCAQyMNeU5pcuuvU77/yVs9wt0lBbE
+             lckJRH1CHlq25wfP+6AS2EK5uf6fsKOYxX1PxXVnkXHhelZeXnNGZJWSA45w6Jv6
+             fikcOgg3RYrhZJTSNAwTk4iCr00dfNBGcC60KwIDAQABAoIBAHJKMz3jghN2hHep
+             aum98kSzi+RJg8T2SJDFrZT3D9eFfMpcQiUBSrrUyA8Rhz8kZaQDscVkniR6F9Mj
+             CvlMo+fvXsaRJcYsamYyoJYMNGFG45a8W56d+3tAZMFKpWx6eKTWt6Y/5mQqiKLn
+             Oz1E1FfBNV6zED9/v97SCq7c5SJfYzYeUjA5gO9QUNF9+jNjz/kFqAdrpZElkN/B
+            slVOcjk4T41byeYlw4RYxmLpGKmdV6SEqABZQ5MCGE0zbvE5vve9RMdFXoonnctC
+            z1nSoNpPSCVVrP92KM5lDNcJFtbIlwcnOUnDq/8aAL1QyL49OgrMV0EJsZrNfOuA
+            4UYHcWECgYEA2GX78NRLn2CjHbWKRRcQGMi/u+0XxN4bNDYnxIh7kztSeBg3lSb5
+            +lA9iklOfGmRsTv/4TYfvHfZL3wqelFGDZsSk6bAtXgUNVJ2g81wYd+RQOb+cG/W
+            uf+7YEbdnqo6ShTi3eBqaUnZ8W7S6qzYJ4169gk1BdvlI7iUelBRKb0CgYEAzPtO
+            qT80FwAnNoRJMlDk2oJTiPUTbdCKEWtT7NIrq/efiwWFI88NuKFMmft8hhTFiN7H
+            k5XaT8hR2sfUriquc78pn6q7bS0OoqJlHPK7i0ERHuRz8urhMGmIbpWL5yBio2HE
+            z6urAOdharm9HZiZTFjg7tepuKLNk53S+MiR0AcCgYEAr+Fj/f9uX2FZ8kGk2ja+
+            fIZdX856LSYgkjUZ6WDMn4PtqXJ1aqK9NjeVbRnb0r6zDYwoktE8xh/aw/91Pulj
+            uJc7aAp2QogQVK5raQDGwKXHFysnzhb4PUCe+MdgRR8yNRf4tEE7+8tsehCLGPXW 
+            0X7qW6JsGBD7kibpduhkrzkCgYAgYmvRDW07XQjU8h1mV6VwaDquXpnNNa86hUxj
+            E+lWZ+7K1fps599xFfq2MSdBP7LdpuS9CmXNSQa1m/Cb+55IJyF6Wkz2OLIhO6rh
+            4e+DVqpPySQQcs9VCLdHUVUjFNjAm0euz55arDOV2vZn4J4Hk9sloOjthLsZ4Utd
+            hsKSrQKBgD4+joczqwh+u46rT/7yWs0pawOEL9ogWiEwxKMU/INL75Ur8xe3X+s/
+            8T89CLjI4TcNhuIpUTgm1lyf0uE2FXdIW5oLY1yqU/vWxYd5y69WLnyCi5JvEp2l
+            55efabi1pnufLhp7Vo1LkHFBXsSx8vmjOZag+st6TANVSP37NwtI
+            -----END RSA PRIVATE KEY-----}}
+          script: |
+            # Go to app directory
+            cd /var/www/backend
+ 
+            # Pull latest code from GitHub
+            git pull origin main
+ 
+            # Install/update dependencies
+            npm ci --production
+ 
+            # Create/update .env file with database and other configs
+            cat > .env << 'EOF'
+            DB_HOST=${{ mysql-db.c54o2g6e68d6.ap-south-1.rds.amazonaws.com }}
+            DB_USER=${{ admin }}
+            DB_PASSWORD=${{ SoTlRjfpvDgHgrMk63Gh }}
+            DB_NAME=${{ mysql-db }}
+            DB_PORT=${{ 3306 }}
+            NODE_ENV=production
+            PORT=3000
+            EOF
+ 
+            # Restart app using PM2
+            pm2 restart backend --update-env || pm2 start server.js --name backend
+ 
+            # Save PM2 process list (survives reboots)
+            pm2 save
+ 
+            echo 'Backend deployed successfully!'
