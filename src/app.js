@@ -4,7 +4,7 @@ const helmet       = require('helmet');
 const morgan       = require('morgan');
 const rateLimit    = require('express-rate-limit');
 const { errorHandler, notFound } = require('./middleware/error.middleware');
-const { verifyCognitoToken } = require('./middleware/auth.middleware');
+// REMOVE THIS LINE: const { verifyCognitoToken } = require('./middleware/auth.middleware');
 const shippingBillRoutes         = require('./routes/shippingBill.routes');
 const logger       = require('./utils/logger');
 
@@ -21,7 +21,7 @@ app.use(cors({
   methods:     ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   credentials: true,
   allowedHeaders: ['Content-Type', 'Authorization'],
-  maxAge: 86400 // 24 hours
+  maxAge: 86400
 }));
 
 // Logging
@@ -38,7 +38,7 @@ app.use('/api', rateLimit({
   message:         { success: false, message: 'Too many requests. Try again later.' },
   standardHeaders: true,
   legacyHeaders:   false,
-  skip: (req) => req.path === '/health' // Skip health checks
+  skip: (req) => req.path === '/health'
 }));
 
 // Health check endpoint (no auth required)
@@ -49,8 +49,8 @@ app.get('/health', (_req, res) => res.json({
   ts:      new Date().toISOString(),
 }));
 
-// Protected routes (Cognito authentication)
-app.use('/api/shipping-bills', verifyCognitoToken, shippingBillRoutes);
+// Remove verifyCognitoToken from this route - just use the routes directly
+app.use('/api/shipping-bills', shippingBillRoutes);
 
 // Error Handling Middleware
 app.use(notFound);
