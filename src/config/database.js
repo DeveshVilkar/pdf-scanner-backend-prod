@@ -12,10 +12,12 @@ const getPool = () => {
       password:           process.env.DB_PASSWORD || '',
       database:           process.env.DB_NAME     || 'shipping_bill_db',
       waitForConnections: true,
-      connectionLimit:    10,
+      connectionLimit:    process.env.NODE_ENV === 'production' ? 20 : 10,
       queueLimit:         0,
       timezone:           '+05:30',
       dateStrings:        true,
+      enableKeepAlive:    true,
+      keepAliveInitialDelayMs: 0,
     });
   }
   return pool;
@@ -24,12 +26,19 @@ const getPool = () => {
 const testConnection = async () => {
   try {
     const conn = await getPool().getConnection();
-    logger.info(`MySQL connected → ${process.env.DB_HOST}/${process.env.DB_NAME}`);
+    logger.info(`✓ MySQL connected → ${process.env.DB_HOST}/${process.env.DB_NAME}`);
     conn.release();
   } catch (err) {
-    logger.error('MySQL connection failed:', err.message);
+    logger.error('✗ MySQL connection failed:', err.message);
     process.exit(1);
   }
 };
 
-module.exports = { getPool, testConnection };
+const closePool = async () => {
+  if (pool) {
+    await pool.end();
+    logger.info('MySQL pool closed');
+  }
+};
+
+module.exports = { getPool, testConnection, closePool };
