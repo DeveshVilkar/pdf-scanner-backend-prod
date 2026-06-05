@@ -4,6 +4,7 @@ const { extractShippingBill } = require('../services/ai.service');
 const sbService               = require('../services/shippingBill.service');
 const { getPool } = require('../config/database');
 const { sendSuccess, sendError } = require('../utils/response');
+const { uploadPdf ,getPdfUrl} = require('../services/s3.service');
 
 const toDecimal = (val) => {
   if (val === null || val === undefined || val === '') return null;
@@ -38,7 +39,7 @@ function normalizeDates(obj) {
 }
 
 // Build payload 
-function buildBillPayload(b, uploadId, fileName) {
+function buildBillPayload(b, uploadId, fileName, pdfS3Key) {
   const items = Array.isArray(b.ITEMS) ? b.ITEMS : [];
 
   const sumItems = (field) =>
@@ -49,6 +50,7 @@ function buildBillPayload(b, uploadId, fileName) {
   return {
     uploadId,
     fileName,
+    s3_key: pdfS3Key,
     INV_NO: toStr(b.INV_NO),
     INV_DATE: toStr(b.INV_DATE),
     SHIPPING_BILL_NO: toStr(b.SHIPPING_BILL_NO),
@@ -87,6 +89,7 @@ function buildItemsPayload(items) {
     item_id: uuidv4(),
     ITEM_SNO: toInt(i.ITEM_SNO),
     HSN_CODE: toStr(i.HSN_CODE),
+    QUANTITY_KGS: toDecimal(i.QUANTITY_KGS),
     DESCRIPTION: toStr(i.DESCRIPTION),
     FOB_VALUE_USD: toDecimal(i.FOB_VALUE_USD),
     FOB_VALUE_RS: toDecimal(i.FOB_VALUE_RS),
@@ -118,12 +121,25 @@ const scan = async (req, res, next) => {
 // SAVE
 const save = async (req, res, next) => {
   try {
-    const b = req.body;
+    const b = JSON.parse(req.body.data);
+
+    let pdfS3Key = null;
+
+    if (req.file) {
+
+      pdfS3Key = await uploadPdf(
+        req.file.buffer,
+        req.file.originalname,
+        req.file.mimetype
+      );
+
+    }
 
     const billPayload = buildBillPayload(
-      b,
+        b,
       uuidv4(),
-      b.fileName || 'unknown.pdf'
+      b.fileName || 'unknown.pdf',
+      pdfS3Key
     );
 
     const itemsPayload = buildItemsPayload(b.ITEMS || []);
@@ -228,6 +244,34 @@ const getSummaryReport = async (req, res, next) => {
   }
 }
 
+const getSignedPdfUrl = async (req, res, next) => {
+  try {
+
+    const record =
+      await sbService.findById(
+        req.params.uploadId
+      );
+
+    if (!record?.s3_key) {
+      return res.status(404).json({
+        message: 'PDF not found'
+      });
+    }
+
+    const url =
+      await getPdfUrl(
+        record.s3_key
+      );
+
+    return res.json({
+      url
+    });
+
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   scan,
   save,
@@ -237,5 +281,6 @@ module.exports = {
   list,
   exportAll,
   getSummaryReport,
-  getOne
+  getOne,
+  getSignedPdfUrl
 };

@@ -24,6 +24,7 @@ const BILL_FIELDS = [
   "Total_FOB_VALUE_USD",
   "Total_DRAWBACK_AMT",
   "Total_RODTEP_AMT",
+  "s3_key"
 ];
 
 // ── Item columns ─────────────────────────────────────────────
@@ -36,6 +37,7 @@ const ITEM_FIELDS = [
   "FOB_VALUE_RS",
   "DRAWBACK_AMT",
   "RODTEP_AMT",
+  "QUANTITY_KGS"
 ];
 
 // ── CREATE ───────────────────────────────────────────────────
@@ -170,7 +172,6 @@ const findAll = async ({
        b.LEO_DATE,
        b.EXCHANGE_RATE,
        b.NO_OF_CARTONS,
-        b.NT_WT,
         b.GR_WT,
         b.PORT_OF_LOADING,
         b.PORT_OF_DISCHARGE,
@@ -188,7 +189,8 @@ const findAll = async ({
        i.FOB_VALUE_USD,
        i.FOB_VALUE_RS,
        i.DRAWBACK_AMT,
-       i.RODTEP_AMT
+       i.RODTEP_AMT,
+       i.QUANTITY_KGS
 
      FROM shipping_bills b
      LEFT JOIN shipping_bill_items i ON i.upload_id = b.upload_id
