@@ -6,6 +6,7 @@ const rateLimit    = require('express-rate-limit');
 const { errorHandler, notFound } = require('./middleware/error.middleware');
 // REMOVE THIS: const { verifyCognitoToken } = require('./middleware/auth.middleware');
 const shippingBillRoutes         = require('./routes/shippingBill.routes');
+const masterRoutes       = require('./routes/master.routes');
 const logger       = require('./utils/logger');
 
 const app = express();
@@ -16,7 +17,7 @@ app.use(cors({
   origin: process.env.NODE_ENV === 'production'
     ? process.env.ALLOWED_ORIGINS?.split(',').map(o => o.trim()) ?? []
     : ['http://localhost:4200', 'http://localhost:3000'],
-  methods:     ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  methods:     ['GET', 'POST', 'PUT', 'DELETE','PATCH', 'OPTIONS'],
   credentials: true,
 }));
 
@@ -42,6 +43,7 @@ app.get('/health', (_req, res) => res.json({
 
 // All shipping bill routes under /api/shipping-bills
 app.use('/api/shipping-bills', shippingBillRoutes);
+app.use('/api/master', masterRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
